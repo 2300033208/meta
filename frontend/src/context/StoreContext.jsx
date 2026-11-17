@@ -32,6 +32,14 @@ export function StoreProvider({ children }) {
     localStorage.setItem('user', JSON.stringify(userData));
   };
 
+  const updateUser = (userData) => {
+    setUser(prev => {
+      const merged = { ...prev, ...userData };
+      localStorage.setItem('user', JSON.stringify(merged));
+      return merged;
+    });
+  };
+
   const logout = () => {
     setToken(null);
     setUser(null);
@@ -42,7 +50,7 @@ export function StoreProvider({ children }) {
   };
 
   return (
-    <StoreContext.Provider value={{ datasetProfile, setDatasetProfile, isAuthenticated, token, user, login, logout }}>
+    <StoreContext.Provider value={{ datasetProfile, setDatasetProfile, isAuthenticated, token, user, login, logout, updateUser }}>
       {children}
     </StoreContext.Provider>
   );

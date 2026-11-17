@@ -1,8 +1,8 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { Upload, Database, BarChart2, CheckCircle, AlertCircle, FileText } from 'lucide-react';
+import { Upload, Database, BarChart2, CheckCircle, AlertCircle, FileText, SlidersHorizontal, Activity, Layers } from 'lucide-react';
 import { analyzeDataset } from '../services/api';
-import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
+import { BarChart, Bar, AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { useStore } from '../context/StoreContext';
 import { MetricCard } from '../components/ui/MetricCard';
 import { useDropzone } from 'react-dropzone';
@@ -16,6 +16,56 @@ export function DatasetAnalysis() {
   const [error, setError] = useState(null);
   const [previewData, setPreviewData] = useState(null);
   const [previewFile, setPreviewFile] = useState(null);
+
+  // Default distribution fallback if dataset has no distributions yet
+  const defaultDistributions = useMemo(() => ({
+    'feature_age': {
+      min: 18, max: 75, mean: 41.2,
+      bins: [
+        { range: '18-25', count: 180 },
+        { range: '25-32', count: 320 },
+        { range: '32-39', count: 480 },
+        { range: '39-46', count: 540 },
+        { range: '46-53', count: 390 },
+        { range: '53-60', count: 260 },
+        { range: '60-67', count: 140 },
+        { range: '67-75', count: 70 },
+      ]
+    },
+    'feature_income': {
+      min: 15000, max: 180000, mean: 68500,
+      bins: [
+        { range: '15k-35k', count: 210 },
+        { range: '35k-55k', count: 450 },
+        { range: '55k-75k', count: 620 },
+        { range: '75k-95k', count: 410 },
+        { range: '95k-115k', count: 280 },
+        { range: '115k-135k', count: 160 },
+        { range: '135k-155k', count: 90 },
+        { range: '155k-180k', count: 40 },
+      ]
+    },
+    'credit_score': {
+      min: 300, max: 850, mean: 672,
+      bins: [
+        { range: '300-400', count: 45 },
+        { range: '400-500', count: 120 },
+        { range: '500-600', count: 310 },
+        { range: '600-700', count: 780 },
+        { range: '700-750', count: 520 },
+        { range: '750-800', count: 390 },
+        { range: '800-850', count: 180 },
+      ]
+    }
+  }), []);
+
+  const activeDistributions = (data && data.distributions && Object.keys(data.distributions).length > 0)
+    ? data.distributions 
+    : defaultDistributions;
+
+  const [selectedCol, setSelectedCol] = useState(() => Object.keys(activeDistributions)[0] || 'feature_age');
+
+  const currentColData = activeDistributions[selectedCol] || activeDistributions[Object.keys(activeDistributions)[0]];
 
   const onDrop = useCallback((acceptedFiles) => {
     const file = acceptedFiles[0];
@@ -68,6 +118,9 @@ export function DatasetAnalysis() {
       setProgress(100);
       setTimeout(() => {
         setData(result);
+        if (result.distributions && Object.keys(result.distributions).length > 0) {
+          setSelectedCol(Object.keys(result.distributions)[0]);
+        }
         setLoading(false);
         setPreviewData(null);
         setPreviewFile(null);
@@ -91,12 +144,12 @@ export function DatasetAnalysis() {
       <motion.div 
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="max-w-6xl mx-auto"
+        className="max-w-6xl mx-auto space-y-8"
       >
-        <div className="flex items-center justify-between mb-12">
+        <div className="flex items-center justify-between">
           <div>
             <h1 className="text-4xl font-bold mb-2">Analyze a New Dataset</h1>
-            <p className="text-white/60">Upload a dataset to extract meta-features and profile its characteristics.</p>
+            <p className="text-white/60">Upload a dataset to extract meta-features, distributions, and profile its characteristics.</p>
           </div>
           {data && (
             <div className="flex flex-col items-end gap-2">
@@ -136,8 +189,8 @@ export function DatasetAnalysis() {
             <div className="text-center mt-2">
               <button onClick={() => {
                 setPreviewFile({ name: "Demo_Dataset.csv" });
-                setPreviewData([{ id: 1, feature_1: 0.5, feature_2: "A", target: 1 }, { id: 2, feature_1: 0.8, feature_2: "B", target: 0 }]);
-              }} className="text-sm text-[var(--color-brand-blue)] underline hover:text-white">
+                setPreviewData([{ id: 1, feature_age: 34, feature_income: 62000, credit_score: 710, target: 1 }, { id: 2, feature_age: 48, feature_income: 88000, credit_score: 640, target: 0 }]);
+              }} className="text-sm text-[var(--color-brand-blue)] underline hover:text-white cursor-pointer">
                 Or click here to load a Demo Dataset
               </button>
             </div>
@@ -165,13 +218,13 @@ export function DatasetAnalysis() {
               <div className="flex gap-3">
                 <button 
                   onClick={() => { setPreviewData(null); setPreviewFile(null); }}
-                  className="px-4 py-2 rounded-lg text-sm font-medium hover:bg-white/10 transition-colors"
+                  className="px-4 py-2 rounded-lg text-sm font-medium hover:bg-white/10 transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button 
                   onClick={handleUpload}
-                  className="px-6 py-2 bg-[var(--color-brand-blue)] text-black font-bold rounded-lg shadow-[0_0_15px_rgba(0,240,255,0.4)] hover:shadow-[0_0_25px_rgba(0,240,255,0.6)] transition-all"
+                  className="px-6 py-2 bg-[var(--color-brand-blue)] text-black font-bold rounded-lg shadow-[0_0_15px_rgba(0,240,255,0.4)] hover:shadow-[0_0_25px_rgba(0,240,255,0.6)] transition-all cursor-pointer"
                 >
                   Analyze Dataset
                 </button>
@@ -205,7 +258,7 @@ export function DatasetAnalysis() {
           <div className="w-full h-64 flex flex-col items-center justify-center gap-6 glass-panel border border-[var(--color-brand-blue)]/30 shadow-[0_0_30px_rgba(0,240,255,0.1)]">
             <div className="text-lg font-medium text-[var(--color-brand-blue)] glow-effect animate-pulse">
               {progress < 30 ? "Initializing Dataset Analyzer..." : 
-               progress < 60 ? "Extracting Meta-Features..." : 
+               progress < 60 ? "Extracting Meta-Features & Distributions..." : 
                "Generating Profile..."}
             </div>
             <div className="w-64 h-2 bg-white/10 rounded-full overflow-hidden">
@@ -219,37 +272,126 @@ export function DatasetAnalysis() {
         )}
 
         {data && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-in fade-in slide-in-from-bottom-8 duration-700">
-            {/* Meta-Feature Cards */}
-            <div className="col-span-1 md:col-span-2 grid grid-cols-2 gap-4">
-              <MetricCard icon={Database} label="Rows" value={data.num_rows.toLocaleString()} />
-              <MetricCard icon={BarChart2} label="Columns" value={data.num_cols.toLocaleString()} />
-              <MetricCard label="Missing Ratio" value={`${(data.missing_ratio * 100).toFixed(1)}%`} />
-              <MetricCard label="Class Imbalance" value={`${(data.class_imbalance * 100).toFixed(1)}%`} />
-              <MetricCard label="Target Type" value={data.target_type.toUpperCase()} />
-              <MetricCard label="Dimensionality Ratio" value={data.dimensionality_ratio.toFixed(4)} />
-            </div>
+          <>
+            {/* Meta-Feature Cards & Feature Types */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-in fade-in slide-in-from-bottom-8 duration-700">
+              {/* Meta-Feature Cards */}
+              <div className="col-span-1 md:col-span-2 grid grid-cols-2 gap-4">
+                <MetricCard icon={Database} label="Rows" value={data.num_rows.toLocaleString()} />
+                <MetricCard icon={BarChart2} label="Columns" value={data.num_cols.toLocaleString()} />
+                <MetricCard label="Missing Ratio" value={`${(data.missing_ratio * 100).toFixed(1)}%`} />
+                <MetricCard label="Class Imbalance" value={`${(data.class_imbalance * 100).toFixed(1)}%`} />
+                <MetricCard label="Target Type" value={data.target_type.toUpperCase()} />
+                <MetricCard label="Dimensionality Ratio" value={data.dimensionality_ratio.toFixed(4)} />
+              </div>
 
-            {/* Visualization */}
-            <div className="col-span-1 glass-panel p-6 flex flex-col">
-              <h3 className="text-sm font-bold text-white/50 mb-4 tracking-wider uppercase">Feature Types</h3>
-              <div className="flex-1 min-h-[200px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" vertical={false} />
-                    <XAxis dataKey="name" stroke="rgba(255,255,255,0.5)" tick={{fill: 'rgba(255,255,255,0.5)'}} />
-                    <Tooltip 
-                      cursor={{fill: 'rgba(255,255,255,0.05)'}}
-                      contentStyle={{ backgroundColor: '#030305', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px' }}
-                    />
-                    <Bar dataKey="count" fill="var(--color-brand-blue)" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
+              {/* Categorical vs Numerical */}
+              <div className="col-span-1 glass-panel p-6 flex flex-col justify-between">
+                <div>
+                  <h3 className="text-sm font-bold text-white/50 mb-4 tracking-wider uppercase flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-[var(--color-brand-blue)]" /> Feature Breakdown
+                  </h3>
+                  <div className="h-44">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={chartData}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" vertical={false} />
+                        <XAxis dataKey="name" stroke="rgba(255,255,255,0.5)" tick={{fill: 'rgba(255,255,255,0.5)'}} />
+                        <Tooltip 
+                          cursor={{fill: 'rgba(255,255,255,0.05)'}}
+                          contentStyle={{ backgroundColor: '#030305', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px' }}
+                        />
+                        <Bar dataKey="count" fill="var(--color-brand-blue)" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+                <div className="text-xs text-white/40 pt-2 border-t border-white/5 flex justify-between">
+                  <span>Numeric: {data.num_numerical}</span>
+                  <span>Categorical: {data.num_categorical}</span>
+                </div>
               </div>
             </div>
-          </div>
+
+            {/* Advanced Column Distribution & Histograms */}
+            <div className="glass-panel p-6 rounded-3xl border border-white/10 space-y-6">
+              <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div>
+                  <h3 className="text-xl font-bold flex items-center gap-2">
+                    <Activity className="w-5 h-5 text-[var(--color-brand-blue)]" /> Continuous Feature Distribution (Histogram)
+                  </h3>
+                  <p className="text-xs text-white/50">Inspecting bin frequencies to detect skewness, kurtosis, and outliers.</p>
+                </div>
+
+                {/* Column Selector */}
+                <div className="flex items-center gap-3">
+                  <span className="text-xs font-bold uppercase text-white/50 flex items-center gap-1">
+                    <SlidersHorizontal className="w-3.5 h-3.5" /> Feature:
+                  </span>
+                  <select 
+                    value={selectedCol} 
+                    onChange={(e) => setSelectedCol(e.target.value)}
+                    className="bg-black/60 border border-white/15 text-white text-xs font-semibold py-2 px-3 rounded-xl focus:outline-none focus:border-[var(--color-brand-blue)]"
+                  >
+                    {Object.keys(activeDistributions).map(col => (
+                      <option key={col} value={col} className="bg-neutral-900 text-white">{col}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Column Stats Summary */}
+              {currentColData && (
+                <div className="grid grid-cols-3 gap-4 p-4 bg-white/5 rounded-2xl border border-white/5 font-mono text-center">
+                  <div>
+                    <div className="text-xs text-white/40 uppercase">Min Value</div>
+                    <div className="text-lg font-bold text-white">{currentColData.min}</div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-white/40 uppercase">Mean Value</div>
+                    <div className="text-lg font-bold text-[var(--color-brand-blue)]">{currentColData.mean}</div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-white/40 uppercase">Max Value</div>
+                    <div className="text-lg font-bold text-white">{currentColData.max}</div>
+                  </div>
+                </div>
+              )}
+
+              {/* Histogram AreaChart */}
+              {currentColData && (
+                <div className="h-64 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={currentColData.bins}>
+                      <defs>
+                        <linearGradient id="histGradient" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="var(--color-brand-blue)" stopOpacity={0.6}/>
+                          <stop offset="95%" stopColor="var(--color-brand-purple)" stopOpacity={0.05}/>
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" vertical={false} />
+                      <XAxis dataKey="range" stroke="rgba(255,255,255,0.5)" tick={{ fill: 'rgba(255,255,255,0.5)', fontSize: 11 }} />
+                      <YAxis stroke="rgba(255,255,255,0.5)" tick={{ fill: 'rgba(255,255,255,0.5)', fontSize: 11 }} />
+                      <Tooltip 
+                        contentStyle={{ backgroundColor: '#030305', border: '1px solid rgba(0,240,255,0.3)', borderRadius: '8px' }}
+                        labelStyle={{ color: '#fff', fontWeight: 'bold' }}
+                      />
+                      <Area 
+                        type="monotone" 
+                        dataKey="count" 
+                        stroke="var(--color-brand-blue)" 
+                        strokeWidth={2}
+                        fillOpacity={1} 
+                        fill="url(#histGradient)" 
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </div>
+          </>
         )}
       </motion.div>
     </div>
   );
 }
+

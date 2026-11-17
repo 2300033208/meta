@@ -131,6 +131,16 @@ export async function getExperiments() {
   return await response.json();
 }
 
+export async function getSystemLogs() {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/system/logs`);
+    if (!response.ok) return [];
+    return await response.json();
+  } catch (err) {
+    return [];
+  }
+}
+
 export async function exportPipelineCode(pipelineName, nodes, meta) {
   const response = await fetch(`${API_BASE_URL}/api/pipeline/export`, {
     method: 'POST',
@@ -140,6 +150,57 @@ export async function exportPipelineCode(pipelineName, nodes, meta) {
   if (!response.ok) {
     const error = await response.json();
     throw new Error(error.detail || 'Failed to export code');
+  }
+  return await response.json();
+}
+
+export async function trainPipelineOnline(pipelineName, nodes, datasetProfile) {
+  const response = await fetch(`${API_BASE_URL}/api/pipeline/train`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+    body: JSON.stringify({ pipelineName, nodes, datasetProfile })
+  });
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.detail || 'Online training failed');
+  }
+  return await response.json();
+}
+
+export async function updateUserProfile(firstName, lastName) {
+  const response = await fetch(`${API_BASE_URL}/api/auth/profile`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+    body: JSON.stringify({ firstName, lastName })
+  });
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.detail || 'Failed to update profile');
+  }
+  return await response.json();
+}
+
+export async function updateUserPassword(currentPassword, newPassword) {
+  const response = await fetch(`${API_BASE_URL}/api/auth/password`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+    body: JSON.stringify({ currentPassword, newPassword })
+  });
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.detail || 'Failed to update password');
+  }
+  return await response.json();
+}
+
+export async function getUserProfile() {
+  const response = await fetch(`${API_BASE_URL}/api/auth/me`, {
+    method: 'GET',
+    headers: { ...getAuthHeaders() }
+  });
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.detail || 'Failed to fetch user profile');
   }
   return await response.json();
 }

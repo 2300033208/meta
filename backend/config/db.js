@@ -62,7 +62,6 @@ async function initializeDatabase() {
     `;
     
     await pool.query(createUsersTable);
-    await pool.query(`DROP TABLE IF EXISTS experiments;`);
     await pool.query(createExperimentsTable);
     console.log("Tables initialized successfully.");
     

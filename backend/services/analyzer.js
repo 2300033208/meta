@@ -14,24 +14,70 @@ class PandasAnalyzer {
     let num_numerical = 0;
     let num_categorical = 0;
     let total_missing = 0;
+    const numericCols = [];
+    const categoricalCols = [];
     
-    // Basic heuristic: check up to first 100 rows
+    // Check up to first 200 rows to categorize columns
     headers.forEach(header => {
       let isNumeric = true;
-      for (let i = 0; i < Math.min(num_rows, 100); i++) {
+      let nonNullCount = 0;
+      for (let i = 0; i < Math.min(num_rows, 200); i++) {
         const val = rows[i][header];
         if (val === "" || val === null || val === undefined) {
           total_missing++;
           continue;
         }
+        nonNullCount++;
         if (isNaN(Number(val))) {
           isNumeric = false;
         }
       }
-      if (isNumeric) {
+      if (isNumeric && nonNullCount > 0) {
         num_numerical++;
+        numericCols.push(header);
       } else {
         num_categorical++;
+        categoricalCols.push(header);
+      }
+    });
+
+    // Compute distribution histograms for top numeric columns
+    const distributions = {};
+    numericCols.slice(0, 6).forEach(col => {
+      const vals = rows
+        .map(r => Number(r[col]))
+        .filter(v => !isNaN(v) && v !== null && v !== undefined);
+
+      if (vals.length > 0) {
+        const min = Math.min(...vals);
+        const max = Math.max(...vals);
+        const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+        
+        // 8 bins
+        const binCount = 8;
+        const step = (max - min) / (binCount || 1) || 1;
+        const bins = Array.from({ length: binCount }, (_, idx) => {
+          const binStart = min + (idx * step);
+          const binEnd = binStart + step;
+          return {
+            range: `${binStart.toFixed(1)}-${binEnd.toFixed(1)}`,
+            count: 0
+          };
+        });
+
+        vals.forEach(v => {
+          let binIdx = Math.floor((v - min) / step);
+          if (binIdx >= binCount) binIdx = binCount - 1;
+          if (binIdx < 0) binIdx = 0;
+          bins[binIdx].count++;
+        });
+
+        distributions[col] = {
+          min: Number(min.toFixed(2)),
+          max: Number(max.toFixed(2)),
+          mean: Number(mean.toFixed(2)),
+          bins
+        };
       }
     });
 
@@ -74,7 +120,10 @@ class PandasAnalyzer {
       missing_ratio,
       class_imbalance,
       target_type,
-      dimensionality_ratio
+      dimensionality_ratio,
+      numeric_columns: numericCols,
+      categorical_columns: categoricalCols,
+      distributions
     };
   }
 }

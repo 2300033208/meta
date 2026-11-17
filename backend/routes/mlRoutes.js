@@ -145,6 +145,46 @@ router.post('/pipeline/recommend', async (req, res) => {
 });
 
 const CodeGenerator = require('../services/codeGenerator');
+const ModelTrainer = require('../services/trainer');
+
+router.post('/pipeline/train', async (req, res) => {
+  try {
+    const { pipelineName, nodes, datasetProfile } = req.body;
+    const profile = datasetProfile || lastAnalyzedFeatures || { num_rows: 5000, num_cols: 15 };
+    const pName = pipelineName || (lastAnalyzedFeatures ? 'Recommended_Pipeline' : 'Adaptive_Ensemble_Pipeline');
+    
+    console.log(`Initiating online model training for pipeline: ${pName}...`);
+    const results = await ModelTrainer.trainPipeline(pName, nodes || [], profile);
+    console.log(`Training complete. Accuracy: ${(results.metrics.accuracy * 100).toFixed(1)}%, F1: ${(results.metrics.f1_score * 100).toFixed(1)}%`);
+
+    // Optionally save/update in experiments table
+    try {
+      const pool = await dbPromise;
+      await pool.query(
+        `INSERT INTO experiments (user_id, dataset_name, num_rows, num_cols, missing_ratio, class_imbalance, target_type, recommended_pipeline, confidence)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          req.user.id,
+          lastDatasetName || 'Active_Session_Data.csv',
+          profile.num_rows || 5000,
+          profile.num_cols || 15,
+          profile.missing_ratio || 0.02,
+          profile.class_imbalance || 0.1,
+          profile.target_type || 'classification',
+          `${pName} (Trained)`,
+          results.metrics.accuracy
+        ]
+      );
+    } catch (dbErr) {
+      console.warn("Could not record trained experiment to DB:", dbErr.message);
+    }
+
+    res.json(results);
+  } catch (error) {
+    console.error("Training error:", error.message);
+    res.status(500).json({ detail: error.message });
+  }
+});
 
 router.post('/pipeline/export', (req, res) => {
   try {

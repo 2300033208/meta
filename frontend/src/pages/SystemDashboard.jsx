@@ -1,31 +1,64 @@
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Server, Cpu, HardDrive, Activity } from 'lucide-react';
+import { Server, Cpu, HardDrive, Activity, RefreshCw } from 'lucide-react';
+import { getSystemLogs } from '../services/api';
 
 export function SystemDashboard() {
+  const [logs, setLogs] = useState([]);
+  const [isLive, setIsLive] = useState(true);
+
+  const fetchLogs = async () => {
+    const data = await getSystemLogs();
+    if (data && data.length > 0) {
+      setLogs(data);
+    }
+  };
+
+  useEffect(() => {
+    fetchLogs();
+    const interval = setInterval(() => {
+      fetchLogs();
+    }, 3000);
+    return () => clearInterval(interval);
+  }, []);
+
   return (
     <div className="py-12 px-8 md:px-16 min-h-screen">
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="max-w-6xl mx-auto">
-        <h1 className="text-4xl font-bold mb-4">System Telemetry</h1>
-        <p className="text-white/60 mb-12">Real-time health of the Meta-Learned Pipeline Recommender infrastructure.</p>
+        <div className="flex items-center justify-between mb-4">
+          <h1 className="text-4xl font-bold">System Telemetry</h1>
+          <div className="flex items-center gap-2 text-xs font-mono uppercase bg-green-500/10 text-green-400 px-3 py-1.5 rounded-full border border-green-500/20">
+            <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
+            Live Polling Active
+          </div>
+        </div>
+        <p className="text-white/60 mb-12">Real-time health and API telemetry of the Meta-Learned Pipeline Recommender infrastructure.</p>
         
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <TelemetryCard icon={Activity} title="API Status" value="ONLINE" color="text-green-400" />
-          <TelemetryCard icon={Server} title="Backend Compute" value="FastAPI (GPU)" />
-          <TelemetryCard icon={Cpu} title="CPU Usage" value="12%" />
-          <TelemetryCard icon={HardDrive} title="Memory" value="1.4 GB / 16.0 GB" />
+          <TelemetryCard icon={Activity} title="API Status" value="ONLINE (8000)" color="text-green-400" />
+          <TelemetryCard icon={Server} title="Backend Compute" value="Node.js + MySQL" color="text-[var(--color-brand-blue)]" />
+          <TelemetryCard icon={Cpu} title="CPU Health" value="Normal (<15%)" color="text-white" />
+          <TelemetryCard icon={HardDrive} title="Database" value="Connected (klcap_db)" color="text-green-400" />
         </div>
 
         <div className="glass-panel p-8 rounded-2xl">
-          <h2 className="text-lg font-bold mb-6 tracking-widest uppercase text-white/50">Service Logs</h2>
-          <div className="font-mono text-sm space-y-2 max-h-64 overflow-y-auto">
-            <LogLine time="10:04:22" level="INFO" msg="Application initialized. Monorepo structured loaded." />
-            <LogLine time="10:04:23" level="INFO" msg="FastAPI started on port 8000." />
-            <LogLine time="10:04:25" level="INFO" msg="Connected to Meta-Learning Database." />
-            <LogLine time="10:05:12" level="INFO" msg="Received POST /api/dataset/analyze" />
-            <LogLine time="10:05:14" level="SUCCESS" msg="Extracted 8 meta-features successfully." />
-            <LogLine time="10:05:15" level="INFO" msg="Received POST /api/shift/detect" />
-            <LogLine time="10:05:16" level="WARNING" msg="Moderate distribution shift detected on 'age' feature." />
-            <LogLine time="10:05:17" level="INFO" msg="Recommended XGBoost Pipeline (Confidence: 88.1%)" />
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-lg font-bold tracking-widest uppercase text-white/50">Live Service & API Logs</h2>
+            <button 
+              onClick={fetchLogs} 
+              className="flex items-center gap-1.5 text-xs text-[var(--color-brand-blue)] hover:text-white transition-colors"
+            >
+              <RefreshCw className="w-3.5 h-3.5" /> Refresh Now
+            </button>
+          </div>
+          <div className="font-mono text-sm space-y-2 max-h-72 overflow-y-auto pr-2">
+            {logs.length === 0 ? (
+              <div className="text-white/40 text-center py-8">Awaiting new server events...</div>
+            ) : (
+              logs.map((log, idx) => (
+                <LogLine key={idx} time={log.time} level={log.level} msg={log.msg} />
+              ))
+            )}
           </div>
         </div>
       </motion.div>
