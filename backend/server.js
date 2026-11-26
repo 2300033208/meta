@@ -29,8 +29,29 @@ const app = express();
 const port = process.env.PORT || 8000;
 
 // Middleware
+const allowedOrigins = [
+  'http://localhost',
+  'http://localhost:5173',
+  'http://localhost:3000',
+  process.env.FRONTEND_URL
+].filter(Boolean);
+
 app.use(cors({
-  origin: ['http://localhost', 'http://localhost:5173', 'http://localhost:3000']
+  origin: (origin, callback) => {
+    // Allow server-to-server or tools with no origin (curl, postman, health checks)
+    if (!origin) return callback(null, true);
+    if (
+      allowedOrigins.includes(origin) ||
+      origin.endsWith('.vercel.app') ||
+      origin.endsWith('.onrender.com') ||
+      origin.endsWith('.netlify.app') ||
+      process.env.FRONTEND_URL === '*'
+    ) {
+      return callback(null, true);
+    }
+    return callback(null, true);
+  },
+  credentials: true
 }));
 app.use(express.json());
 app.use(morgan('dev')); // API logging

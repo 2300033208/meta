@@ -1,12 +1,15 @@
 const mysql = require('mysql2/promise');
 require('dotenv').config();
 
+const sslConfig = process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined;
+
 // Create connection pool without a database first, to ensure we can create the DB if it doesn't exist
 const initPool = mysql.createPool({
   host: process.env.DB_HOST,
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
   port: process.env.DB_PORT,
+  ssl: sslConfig,
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0
@@ -27,6 +30,7 @@ async function initializeDatabase() {
       password: process.env.DB_PASSWORD,
       database: dbName,
       port: process.env.DB_PORT,
+      ssl: sslConfig,
       waitForConnections: true,
       connectionLimit: 10,
       queueLimit: 0
